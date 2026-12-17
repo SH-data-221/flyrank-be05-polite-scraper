@@ -1,11 +1,17 @@
-"""Stage 2: discover the first three catalogue pages by following the site's own 'next' link."""
+"""Stage 3: open every discovered book page and extract its raw record."""
+import json
 import logging
+from datetime import datetime, timezone
 
 from src.fetcher import Fetcher
-from src.parse import dedupe, parse_catalogue
+from src.parse import dedupe, parse_book, parse_catalogue
 
 START_URL = "https://books.toscrape.com/catalogue/page-1.html"
 MAX_CATALOGUE_PAGES = 3
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def discover(fetcher: Fetcher):
@@ -19,7 +25,12 @@ def discover(fetcher: Fetcher):
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
-    pages, found = discover(Fetcher())
-    unique = dedupe([u for u, _ in found])
-    print(f"catalogue_pages={len(pages)} discovered={len(found)} unique_urls={len(unique)}")
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)-7s %(message)s")
+    fetcher = Fetcher()
+    pages, found = discover(fetcher)
+    source_of = {}
+    for u, src in found:
+        source_of.setdefault(u, src)
+    raw = [parse_book(fetcher.get(u), u, source_of[u], now()) for u in dedupe([u for u, _ in found])]
+    print(json.dumps(raw[0], indent=2, ensure_ascii=False))
+    print(f"detail_pages={len(raw)}")
